@@ -20,9 +20,10 @@
 # * limitations under the License.
 # *
 #* ******************************************************************************
-import yaml
 import sys
 import os
+
+from utYamlLoader import UtYamlLoader
 
 class ConfigRead:
     """
@@ -147,11 +148,10 @@ class ConfigRead:
             ValueError: If `input_var` is neither a valid file path, a YAML string, nor a dictionary.
         """
         if isinstance(input_var, str) and os.path.isfile(input_var):
-            with open(input_var, 'r') as file:
-                data = yaml.safe_load(file)
-                if data is None:
-                    self.log.error("Invalid Input File: [{}]".format(input_var))
-                return data
+            data = UtYamlLoader.safe_load(input_var)
+            if data is None:
+                self.log.error("Invalid Input File: [{}]".format(input_var))
+            return data
         elif isinstance(input_var, str):
                 data = yaml.safe_load(input_var)
                 if data is None:
