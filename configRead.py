@@ -82,7 +82,7 @@ class ConfigRead:
                     self.fields = data.fields
             else:
                 # Read YAML data
-                yaml_data = UtYamlLoader.safe_load(data)
+                yaml_data = self.__load_yaml__(data)
                 activate_data = yaml_data
 
                 if start_key:
@@ -148,13 +148,12 @@ class ConfigRead:
             ValueError: If `input_var` is neither a valid file path, a YAML string, nor a dictionary.
         """
         if isinstance(input_var, str) and os.path.isfile(input_var):
-            with open(input_var, 'r') as file:
-                data = UtYamlLoader.safe_load(file)
-                if data is None:
-                    self.log.error("Invalid Input File: [{}]".format(input_var))
-                return data
+            data = UtYamlLoader.safe_load(input_var)
+            if data is None:
+                self.log.error("Invalid Input File: [{}]".format(input_var))
+            return data
         elif isinstance(input_var, str):
-                data = UtYamlLoader.safe_load(input_var)
+                data = yaml.safe_load(input_var)
                 if data is None:
                     self.log.error("Invalid Input File: [{}]".format(input_var))
                 return data
