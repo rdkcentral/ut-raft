@@ -140,7 +140,7 @@ Extends `testController` from python_raft. This is the base class that HAL test 
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `__init__` | `(data=None, start_key=None)` | Loads YAML through `UtYamlLoader` (see 4.8), optionally scoping to a sub-key. Sets `self.fields` (dict) and creates nested `ConfigRead` attributes. Numeric YAML keys are prefixed with `_` (e.g., key `0` becomes `._0`). A `start_key` that is missing from the data raises `ValueError`. |
+| `__init__` | `(data=None, start_key=None)` | `data` is a file path, a YAML string or a dict. Only a file path goes through `UtYamlLoader` (see 4.8), so `!include` works only when loading from a file; a YAML string uses plain `yaml.safe_load`, and a dict is used as it is. Optionally scopes to a sub-key. Sets `self.fields` (dict) and creates nested `ConfigRead` attributes. Numeric YAML keys are prefixed with `_` (e.g., key `0` becomes `._0`). A `start_key` that is missing from the data raises `ValueError`. |
 | `get` | `(field_path: str = None)` | Dot-separated path lookup (e.g., `"test.suites"`). Supports integer indices for lists. Returns `None` if not found. |
 | `fields` | attribute | Raw dict of the loaded YAML data at the current scope. |
 
@@ -327,10 +327,10 @@ class dsAudioL3Test(utHelperClass):
 
         # 6. Check results
         result = navigator.collect_results(output)
-        assert result is True, "Test failed or no summary"  # None also means failure
 
-        # 7. Stop the test binary
+        # 7. Stop the test binary, then return the result to python_raft
         navigator.stop()
+        return result is True  # None (no usable summary) is a failure
 ```
 
 ## 7. Key Design Patterns
