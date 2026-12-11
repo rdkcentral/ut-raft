@@ -109,7 +109,7 @@ Higher-level navigator that combines config validation with `utCFramework`.
 | `stop` | `() -> None` | Delegates to `framework.stop()`. |
 | `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str \| None` | Looks the test name up in the config's suite lists and only logs an info message if it is absent (it does not raise or stop), then delegates to `framework.select()`. |
 | `collect_results` | `(output: str, gtest: bool = False) -> bool, "SKIPPED" or None` | Delegates to `framework.collect_results()`. |
-| `run` | `(suite_name, test_name=None) -> bool` | Intended as `start()`, `select()`, `collect_results()` in one call, but it calls `self.framework.start()` without the command, which raises `TypeError`. Call `start()` and `select()` yourself. |
+| `run` | `(suite_name, test_name=None) -> bool` | Calls `start()` (the configured `execute` command), then `select()`, then `collect_results()` on its output, and returns that result. |
 
 ### 4.2 utHelper.py
 

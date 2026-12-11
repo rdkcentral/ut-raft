@@ -44,7 +44,7 @@ ut-raft is a plugin for python_raft. It lets a Python test start a ut-core test 
 5. `collect_results(output)` gives `True`, `False`, or `None` when the output has no usable summary (treat `None` as a failure). With `gtest=True` it can also give `"SKIPPED"`.
 6. `stop()`, then let `testEndFunction()` clean up.
 
-Known traps: `select()` returns `None` when the suite is not in the menu; `UTSuiteNavigatorClass.run()` calls `self.framework.start()` without the command, so use `start()` and `select()` yourself; only `UT-C` and `C` types are supported.
+Known traps: `select()` returns `None` when the suite is not in the menu; only `UT-C` and `C` types are supported.
 
 ## Which file to read
 

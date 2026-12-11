@@ -38,7 +38,8 @@ ut-raft is a python_raft plugin that drives ut-core test binaries on a device th
 ## Setup and checks
 
 - Install: `pip install -r requirements.txt` (pexpect; PyYAML is imported but not listed), inside a python_raft checkout with ut-raft under `framework/plugins/ut_raft/`. `examples/host/install.sh` sets this up.
-- There is no test suite and no linter configuration in this repo. A change is checked by `python3 -m py_compile` on the files touched, plus a run against a python_raft checkout where it applies. Say so in the PR rather than claiming tests passed.
+- Tests are in `tests/` and need no device, network or python_raft: `tests/conftest.py` puts stand-ins for the `framework.*` modules into `sys.modules`. Install `pip install -r requirements-dev.txt`, then run `xts alias add ./test.xts --name ut-raft-core` and `xts ut-raft-core test core`, or `python3 -m pytest -q tests`. Add a test with every fix.
+- There is no linter configuration. A change that touches device behaviour is also run against a python_raft checkout where it applies; say so in the PR.
 
 ## Workflow
 

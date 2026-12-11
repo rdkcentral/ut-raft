@@ -412,7 +412,7 @@ class UTSuiteNavigatorClass:
         Returns:
             bool: The result of the test execution, True if the test passed, False otherwise.
         """
-        self.framework.start()
+        self.start()
         result = self.select( suite_name, test_name )
         results = self.framework.collect_results( result )
         return results
