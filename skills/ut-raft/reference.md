@@ -43,13 +43,15 @@ ut-raft/
   utSuiteNavigator.py         # Menu navigation (utCFramework + UTSuiteNavigatorClass)
   utHelper.py                 # Test helper extending python_raft testController
   configRead.py               # YAML config loader with dot-notation access
+  utYamlLoader.py             # YAML loader with !include support (used by configRead)
   utBaseUtils.py              # File-transfer and device utilities
   utPlayer.py                 # GStreamer media-player control
   interactiveShell.py         # Local pexpect-based shell (consoleInterface impl)
   utUserResponse.py           # Y/N user-prompt helper
-  requirements.txt            # pexpect==4.9.0
+  requirements.txt            # pexpect==4.9.0 (PyYAML is imported too but not listed)
   configs/
     utPlayerConfig.yml        # Per-vendor GStreamer player profiles
+  controlCommands/            # YAML command templates for vcomponent control (README.md inside)
   examples/
     example_ut_suite.yml      # Example suite config (dsAudio)
     example_ut_menu_navigator.yml  # Different shape (control.menu.groups); no code in this repo reads it
@@ -76,7 +78,7 @@ Low-level driver that talks directly to a CUnit/GTest interactive menu over a `c
 | `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str` | Navigates to a suite and optionally a specific test. Sends `x`/`m` (CUnit/GTest) then `u` to reach top menu, `s` to list suites, picks by index, then either `r` (run all) or `s` again to pick a specific test. Handles interactive prompts via `inputPrompts()`. Returns `None` if the suite is not in the menu; raises `ValueError` if the test is not in the suite. |
 | `inputPrompts` | `(promptsWithAnswers: list) -> str` | Waits for each pair's `query` text, then answers. Raises `ValueError` if a `list` item is not in the menu. For `query_type: "list"`, finds the index in the menu output. For `query_type: "direct"`, sends the value directly. For `input: "user_prompt"`, asks the human operator via `utUserResponse.getUserYN()`. |
 | `find_index_in_output` | `(output: str, target_name: str) -> int or None` | Regex-searches for `<number>. [target_name]` pattern in menu output, returns the number. |
-| `collect_results` | `(output: str, gtest: bool = False) -> bool or None` | Parses CUnit or GTest "Run Summary" tables. Returns `True` if zero failures, `False` if failures found, `None` if output format is unexpected. |
+| `collect_results` | `(output: str, gtest: bool = False) -> bool, "SKIPPED" or None` | Parses CUnit or GTest "Run Summary" tables. Returns `True` if zero failures, `False` if failures found, `None` if output format is unexpected. With `gtest=True` it can also return the string `"SKIPPED"` (nothing failed and some tests were skipped); the CUnit path never does. |
 
 **CUnit menu navigation sequence:**
 ```
@@ -106,7 +108,7 @@ Higher-level navigator that combines config validation with `utCFramework`.
 | `start` | `() -> None` | Reads the `execute` command from config and calls `framework.start()`. |
 | `stop` | `() -> None` | Delegates to `framework.stop()`. |
 | `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str` | Looks the test name up in the config's suite lists and only logs an info message if it is absent (it does not raise or stop), then delegates to `framework.select()`. |
-| `collect_results` | `(output: str, gtest: bool = False) -> bool` | Delegates to `framework.collect_results()`. |
+| `collect_results` | `(output: str, gtest: bool = False) -> bool, "SKIPPED" or None` | Delegates to `framework.collect_results()`. |
 | `run` | `(suite_name, test_name=None) -> bool` | Intended as `start()`, `select()`, `collect_results()` in one call, but it calls `self.framework.start()` without the command, which raises `TypeError`. Call `start()` and `select()` yourself. |
 
 ### 4.2 utHelper.py
@@ -138,7 +140,7 @@ Extends `testController` from python_raft. This is the base class that HAL test 
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `__init__` | `(data=None, start_key=None)` | Loads YAML, optionally scoping to a sub-key. Sets `self.fields` (dict) and creates nested `ConfigRead` attributes. Numeric YAML keys are prefixed with `_` (e.g., key `0` becomes `._0`). A `start_key` that is missing from the data raises `ValueError`. |
+| `__init__` | `(data=None, start_key=None)` | Loads YAML through `UtYamlLoader` (see 4.8), optionally scoping to a sub-key. Sets `self.fields` (dict) and creates nested `ConfigRead` attributes. Numeric YAML keys are prefixed with `_` (e.g., key `0` becomes `._0`). A `start_key` that is missing from the data raises `ValueError`. |
 | `get` | `(field_path: str = None)` | Dot-separated path lookup (e.g., `"test.suites"`). Supports integer indices for lists. Returns `None` if not found. |
 | `fields` | attribute | Raw dict of the loaded YAML data at the current scope. |
 
@@ -157,7 +159,7 @@ Utility class for file transfer and remote device operations.
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `scpCopy` | `(session, sourcePath, destinationPath, isRemoteSource=False) -> str` | SCP file transfer between host and device. Direction controlled by `isRemoteSource`. |
+| `scpCopy` | `(session, sourcePath, destinationPath, isRemoteSource=False) -> str` | SCP file transfer between host and device, forcing the legacy protocol (`scp -O`) and adding `-r` for a local directory. Direction controlled by `isRemoteSource`. Raises `RuntimeError` when scp exits non-zero. |
 | `sftpCopy` | `(session, sourcePath, destinationPath) -> str` | SFTP upload via Paramiko with 3 retries. |
 | `rsync` | `(session, sourcePath, destinationPath) -> str` | rsync over SSH; falls back to SCP per file if rsync is unavailable on the device. Needs an `ssh` session. |
 | `untar` | `(session, tar_gz_path, extract_path) -> bool` | Extracts a .tar.gz on the remote device. Needs an `ssh` session. |
@@ -196,6 +198,21 @@ Controls GStreamer media playback on the device for AV testing scenarios.
 | `getUserYN` | `(query="Please Enter Y or N :") -> bool` | Prompts the human operator for Y/N input via `input()`. Returns `True` for Y, `False` for N. Loops on invalid input. |
 
 Used during L3 interactive tests when the test binary asks a question that requires a human judgment call (e.g., "Did you hear audio? Y/N").
+
+### 4.8 utYamlLoader.py
+
+`UtYamlLoader` (a `yaml.SafeLoader` subclass) is what `ConfigRead` uses to read YAML files.
+
+| Method | Signature | Description |
+|--------|-----------|-------------|
+| `safe_load` | `(filename) -> data` | Classmethod. Loads a YAML file and resolves includes. |
+| `safe_dump` | `(data, **kwargs)` | Static. Dumps data to YAML. |
+
+Features, per its docstring: `include`, `include_0`, `include_1`... keys and `!include` tags pull in other YAML files; includes nest (limit `MAX_INCLUDE_DEPTH = 5`), circular includes are detected, dictionaries merge recursively, and duplicate keys are merged rather than dropped.
+
+### 4.9 controlCommands/
+
+YAML command templates, one per command, grouped by module (`hdmiinput`, `hdmicec`, `deepsleep`...). Host-side controllers patch the parameters and send them to a vcomponent (virtual HAL stub) on the device during L3 tests. `controlCommands/README.md` describes the file structure and how to send one. ut-raft itself does not load them.
 
 ## 5. Configuration Format
 

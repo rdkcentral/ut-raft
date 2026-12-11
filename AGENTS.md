@@ -29,14 +29,15 @@ ut-raft is a python_raft plugin that drives ut-core test binaries on a device th
 
 - `utSuiteNavigator.py`: menu navigation (`utCFramework`, `UTSuiteNavigatorClass`).
 - `utHelper.py`: `utHelperClass`, the test base class. `__init__.py` exports only this.
-- `configRead.py`, `utBaseUtils.py`, `utPlayer.py`, `interactiveShell.py`, `utUserResponse.py`: support modules.
+- `configRead.py`, `utYamlLoader.py`, `utBaseUtils.py`, `utPlayer.py`, `interactiveShell.py`, `utUserResponse.py`: support modules.
 - `configs/utPlayerConfig.yml`: per-vendor GStreamer profiles.
+- `controlCommands/`: YAML command templates for vcomponent control; see its README.
 - `examples/`: example suite YAML and `host/install.sh` (clones python_raft and ut-raft, sets up a venv).
 - `skills/ut-raft/`: the usage skill (`SKILL.md`) and `reference.md`. Keep it true to the code when you change a class, method or config key.
 
 ## Setup and checks
 
-- Install: `pip install -r requirements.txt` (pexpect), inside a python_raft checkout with ut-raft under `framework/plugins/ut_raft/`. `examples/host/install.sh` sets this up.
+- Install: `pip install -r requirements.txt` (pexpect; PyYAML is imported but not listed), inside a python_raft checkout with ut-raft under `framework/plugins/ut_raft/`. `examples/host/install.sh` sets this up.
 - There is no test suite and no linter configuration in this repo. A change is checked by `python3 -m py_compile` on the files touched, plus a run against a python_raft checkout where it applies. Say so in the PR rather than claiming tests passed.
 
 ## Workflow

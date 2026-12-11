@@ -30,7 +30,7 @@ ut-raft is a plugin for python_raft. It lets a Python test start a ut-core test 
 - `utHelperClass` (`utHelper.py`): base class for a test script; extends python_raft's `testController` with device file, command and reboot helpers.
 - `UTSuiteNavigatorClass` (`utSuiteNavigator.py`): reads a suite YAML, then `start()`, `select()`, `collect_results()`, `stop()`.
 - `utCFramework` (`utSuiteNavigator.py`): the low-level menu driver the navigator uses.
-- `ConfigRead` (`configRead.py`): YAML loader with dot access (`config.test.execute`).
+- `ConfigRead` (`configRead.py`): YAML loader with dot access (`config.test.execute`); `utYamlLoader.py` adds `!include` support.
 - `utBaseUtils` (`utBaseUtils.py`): scp, sftp, rsync, untar, restart a process on the device.
 - `utPlayer` (`utPlayer.py`): GStreamer play and stop, with per-vendor profiles.
 - `InteractiveShell` (`interactiveShell.py`) and `utUserResponse` (`utUserResponse.py`): local shell session and Y/N operator prompt.
@@ -41,7 +41,7 @@ ut-raft is a plugin for python_raft. It lets a Python test start a ut-core test 
 2. Write the suite YAML: the `execute` command, `type: UT-C`, and the suites (and tests) by their exact ut-core names.
 3. Build `UTSuiteNavigatorClass(config, startKey, session)`, then `start()`.
 4. `select(suite_name, test_name, promptWithAnswers, timeout)` for each test; it returns the console output.
-5. `collect_results(output)` gives `True`, `False`, or `None` when the output has no usable summary. Treat `None` as a failure.
+5. `collect_results(output)` gives `True`, `False`, or `None` when the output has no usable summary (treat `None` as a failure). With `gtest=True` it can also give `"SKIPPED"`.
 6. `stop()`, then let `testEndFunction()` clean up.
 
 Known traps: `select()` returns `None` when the suite is not in the menu; `UTSuiteNavigatorClass.run()` calls `self.framework.start()` without the command, so use `start()` and `select()` yourself; only `UT-C` and `C` types are supported.
@@ -54,7 +54,7 @@ Known traps: `select()` returns `None` when the suite is not in the menu; `UTSui
 - Writing the suite YAML or the player profile: section 5.
 - Device file transfer and commands: sections 4.2 and 4.4.
 - Media playback: sections 4.5 and 5.2.
-- Dependencies and install: sections 2 and 3.
+- Dependencies, install and `controlCommands/`: sections 2, 3 and 4.9.
 
 ## Cross-references
 
