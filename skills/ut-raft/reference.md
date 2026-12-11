@@ -328,9 +328,12 @@ class dsAudioL3Test(utHelperClass):
         # 6. Check results
         result = navigator.collect_results(output)
 
-        # 7. Stop the test binary, then return the result to python_raft
+        # 7. Record the step result (RAFT decides PASSED/FAILED from recorded
+        #    steps, not from the return value), stop the binary, return.
+        passed = result is True  # None (no usable summary) is a failure
+        self.log.stepResult(passed, "Enable Audio Port")
         navigator.stop()
-        return result is True  # None (no usable summary) is a failure
+        return passed
 ```
 
 ## 7. Key Design Patterns
