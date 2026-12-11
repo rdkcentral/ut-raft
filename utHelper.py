@@ -65,7 +65,7 @@ class utHelperClass(testController):
         isBoxUP = self.pingTest("dut", True)  # Ping the "dut" device
         if not isBoxUP:
             self.log.step("ping is failed")  # Log if the ping fails
-        return True  # Always returns True, even if the ping failed
+        return isBoxUP
 
     def dump_stepResults(self, input_file, output_file):
         """
