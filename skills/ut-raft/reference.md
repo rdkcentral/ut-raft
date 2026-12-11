@@ -75,7 +75,7 @@ Low-level driver that talks directly to a CUnit/GTest interactive menu over a `c
 | `__init__` | `(session: consoleInterface, log: logModule = None)` | Stores session, sets CUnit prompt patterns (`"command: "` and `") : "`), creates a `utUserResponse`. |
 | `start` | `(command: str) -> str` | Writes the launch command (e.g., `./run.sh -p profile.yaml`), reads until the `command:` prompt, returns output. |
 | `stop` | `() -> str` | Sends `q` to quit the menu, reads until `#`. |
-| `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str` | Navigates to a suite and optionally a specific test. Sends `x`/`m` (CUnit/GTest) then `u` to reach top menu, `s` to list suites, picks by index, then either `r` (run all) or `s` again to pick a specific test. Handles interactive prompts via `inputPrompts()`. Returns `None` if the suite is not in the menu; raises `ValueError` if the test is not in the suite. |
+| `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str \| None` | Navigates to a suite and optionally a specific test. Sends `x`/`m` (CUnit/GTest) then `u` to reach top menu, `s` to list suites, picks by index, then either `r` (run all) or `s` again to pick a specific test. Handles interactive prompts via `inputPrompts()`. Returns `None` if the suite is not in the menu; raises `ValueError` if the test is not in the suite. |
 | `inputPrompts` | `(promptsWithAnswers: list) -> str` | Waits for each pair's `query` text, then answers. Raises `ValueError` if a `list` item is not in the menu. For `query_type: "list"`, finds the index in the menu output. For `query_type: "direct"`, sends the value directly. For `input: "user_prompt"`, asks the human operator via `utUserResponse.getUserYN()`. |
 | `find_index_in_output` | `(output: str, target_name: str) -> int or None` | Regex-searches for `<number>. [target_name]` pattern in menu output, returns the number. |
 | `collect_results` | `(output: str, gtest: bool = False) -> bool, "SKIPPED" or None` | Parses CUnit or GTest "Run Summary" tables. Returns `True` if zero failures, `False` if failures found, `None` if output format is unexpected. With `gtest=True` it can also return the string `"SKIPPED"` (nothing failed and some tests were skipped); the CUnit path never does. |
@@ -107,7 +107,7 @@ Higher-level navigator that combines config validation with `utCFramework`.
 | `__init__` | `(config: str, startKey: str, session: consoleInterface, log: logModule = None)` | Loads YAML config via `ConfigRead`, selects framework type (`UT-C` or `C` -> `utCFramework`). Any other type is logged as an error and leaves `self.framework` unset. When a `log` is passed, `self.log` is not set from it (the constructor only creates one when `log` is `None`), so pass no `log`. |
 | `start` | `() -> None` | Reads the `execute` command from config and calls `framework.start()`. |
 | `stop` | `() -> None` | Delegates to `framework.stop()`. |
-| `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str` | Looks the test name up in the config's suite lists and only logs an info message if it is absent (it does not raise or stop), then delegates to `framework.select()`. |
+| `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str \| None` | Looks the test name up in the config's suite lists and only logs an info message if it is absent (it does not raise or stop), then delegates to `framework.select()`. |
 | `collect_results` | `(output: str, gtest: bool = False) -> bool, "SKIPPED" or None` | Delegates to `framework.collect_results()`. |
 | `run` | `(suite_name, test_name=None) -> bool` | Intended as `start()`, `select()`, `collect_results()` in one call, but it calls `self.framework.start()` without the command, which raises `TypeError`. Call `start()` and `select()` yourself. |
 
@@ -121,7 +121,7 @@ Extends `testController` from python_raft. This is the base class that HAL test 
 | `waitForBoot` | `() -> bool` | Pings the DUT and logs a step; always returns `True`, even if the ping failed. |
 | `reboot` | `(commandLine: bool = False) -> bool` | Reboots DUT via the `reboot` shell command, or `powerControl.reboot()` when `commandLine` is false. |
 | `writeCommands` | `(commands: str, session=None, logOutput=True) -> str` | Splits multi-line string into individual commands, sends each, logs output. |
-| `writeCommandsOnPrompt` | `(commands: list, prompt=None, session=None) -> str` | Sends commands and waits for prompt between each. Uses device's configured prompt if none given. |
+| `writeCommandsOnPrompt` | `(commands: str, prompt=None, session=None) -> str` | Takes one string of commands, one per line (the type hint says `list`, but it calls `commands.splitlines()`), and waits for the prompt between each. Uses device's configured prompt if none given. |
 | `createDirectoryOnDevice` | `(dirPath: str, device="dut")` | Runs `mkdir` on the target device. |
 | `copyFolder` | `(sourcePath, destinationPath, session=None)` | Runs `cp -r` on the target device. |
 | `changeFolderPermission` | `(permission, path, session=None)` | Runs `chmod` on the target device. |
