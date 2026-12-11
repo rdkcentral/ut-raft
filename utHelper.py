@@ -113,10 +113,10 @@ class utHelperClass(testController):
         Returns:
             bool: True if cleanup succeeds, False otherwise.
         """
-        super().testEndFunction(False)
+        super().testEndFunction(powerOff)
         if self.log:
             output_dir = os.path.dirname(self.log.logFile.baseFilename)
-            output_file = os.path.join(output_dir, "step_summery.csv")
+            output_file = os.path.join(output_dir, "step_summary.csv")
             self.dump_stepResults(self.log.logFile.baseFilename, output_file)
         return True
 

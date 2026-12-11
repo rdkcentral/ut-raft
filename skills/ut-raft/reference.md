@@ -131,7 +131,7 @@ Extends `testController` from python_raft. This is the base class that HAL test 
 | `catFile` | `(filePath, prompt=None, session=None) -> str` | Reads a file on the device using `cat`. |
 | `saveLogForAnalysis` | `(inputLog: list, filename: str)` | Writes log lines to a local file. |
 | `dump_stepResults` | `(input_file, output_file)` | Parses STEP_RESULT lines from a log file and writes a CSV summary. |
-| `testEndFunction` | `(powerOff=True) -> bool` | Cleanup override: calls the parent with `False` whatever `powerOff` is, then writes `step_summery.csv` (sic) beside the log. |
+| `testEndFunction` | `(powerOff=True) -> bool` | Cleanup override: calls the parent with `powerOff`, then writes `step_summary.csv` beside the log. |
 | `isStringInList` | `(string, searchList) -> bool` | Simple substring search across a list. |
 
 ### 4.3 configRead.py
