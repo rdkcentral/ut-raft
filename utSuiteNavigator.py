@@ -327,6 +327,7 @@ class UTSuiteNavigatorClass:
         """
         self.session = session
         self.config = ConfigRead(config, startKey)
+        self.log = log
         if log is None:
             self.log = logModule(self.__class__.__name__)
         self.log.setLevel( self.log.INFO )
@@ -336,7 +337,9 @@ class UTSuiteNavigatorClass:
             self.framework = utCFramework(session)
             self.log.info("C Framework Selected")
         else:
-            self.log.error("Invalid Menu Type Configuration :{}".format(test_type))
+            message = "Unsupported test type [{}]; supported types are UT-C and C".format(test_type)
+            self.log.error(message)
+            raise ValueError(message)
 
     def select(self, suite_name: str, test_name: str = None, promptWithAnswers: dict = None, timeout: int = 10, is_cunit: bool = True):
         """

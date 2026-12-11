@@ -40,3 +40,18 @@ def test_run_starts_with_the_execute_command_then_selects_and_collects(suite_fil
     nav = utSuiteNavigator.UTSuiteNavigatorClass(suite_file(), "dsAudio", session)
     assert nav.run("L1 dsAudio - Sink") is True
     assert session.writes[0] == "cd bin;./run.sh"
+
+
+def test_navigator_uses_the_log_it_was_given(suite_file):
+    log = FakeLog()
+    nav = utSuiteNavigator.UTSuiteNavigatorClass(suite_file(), "dsAudio", FakeSession(), log=log)
+    assert nav.log is log
+    assert ("info", "C Framework Selected") in log.messages
+
+
+def test_navigator_rejects_an_unsupported_type_naming_it_and_the_supported_ones(suite_file):
+    bad = SUITE_YAML.replace("type: UT-C", "type: UT-G")
+    with pytest.raises(ValueError) as err:
+        utSuiteNavigator.UTSuiteNavigatorClass(suite_file(bad), "dsAudio", FakeSession())
+    text = str(err.value)
+    assert "UT-G" in text and "UT-C" in text and "C" in text
