@@ -1,0 +1,64 @@
+---
+name: ut-raft
+description: Use when writing or running tests with ut-raft, the python_raft plugin that drives ut-core test binaries (CUnit menus) on a device over a console session.
+---
+<!--
+If not stated otherwise in this file or this component's LICENSE file the
+following copyright and licenses apply:
+
+Copyright 2026 RDK Management
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+-->
+
+# ut-raft
+
+ut-raft is a plugin for python_raft. It lets a Python test start a ut-core test binary on a device (serial or SSH console), walk its interactive CUnit menu, run a suite or one test, answer its prompts, and read pass or fail from the "Run Summary". It also has helpers for copying files to the device and for GStreamer playback. It installs as `framework/plugins/ut_raft/` inside python_raft, and tests import from `framework.plugins.ut_raft`.
+
+## Entry points
+
+- `utHelperClass` (`utHelper.py`): base class for a test script; extends python_raft's `testController` with device file, command and reboot helpers.
+- `UTSuiteNavigatorClass` (`utSuiteNavigator.py`): reads a suite YAML, then `start()`, `select()`, `collect_results()`, `stop()`.
+- `utCFramework` (`utSuiteNavigator.py`): the low-level menu driver the navigator uses.
+- `ConfigRead` (`configRead.py`): YAML loader with dot access (`config.test.execute`).
+- `utBaseUtils` (`utBaseUtils.py`): scp, sftp, rsync, untar, restart a process on the device.
+- `utPlayer` (`utPlayer.py`): GStreamer play and stop, with per-vendor profiles.
+- `InteractiveShell` (`interactiveShell.py`) and `utUserResponse` (`utUserResponse.py`): local shell session and Y/N operator prompt.
+
+## Typical flow of a test
+
+1. Subclass `utHelperClass` and get the device console session from python_raft.
+2. Write the suite YAML: the `execute` command, `type: UT-C`, and the suites (and tests) by their exact ut-core names.
+3. Build `UTSuiteNavigatorClass(config, startKey, session)`, then `start()`.
+4. `select(suite_name, test_name, promptWithAnswers, timeout)` for each test; it returns the console output.
+5. `collect_results(output)` gives `True`, `False`, or `None` when the output has no usable summary. Treat `None` as a failure.
+6. `stop()`, then let `testEndFunction()` clean up.
+
+Known traps: `select()` returns `None` when the suite is not in the menu; `UTSuiteNavigatorClass.run()` calls `self.framework.start()` without the command, so use `start()` and `select()` yourself; only `UT-C` and `C` types are supported.
+
+## Which file to read
+
+[reference.md](reference.md) holds the method tables, YAML formats and a full example.
+
+- Driving the menu, prompts and results: sections 4.1, 5.3 and 6.
+- Writing the suite YAML or the player profile: section 5.
+- Device file transfer and commands: sections 4.2 and 4.4.
+- Media playback: sections 4.5 and 5.2.
+- Dependencies and install: sections 2 and 3.
+
+## Cross-references
+
+- [rdkcentral/xts_core](https://github.com/rdkcentral/xts_core) and its [xts skill](https://github.com/rdkcentral/xts_core/tree/develop/skills/xts): suites are declared per module in `test.xts` and run, listed and validated through xts.
+- [rdkcentral/xts_allocator_server](https://github.com/rdkcentral/xts_allocator_server), used through xts_core's allocator client: book a device or rack slot before hardware tests and release it after. The flow is book a slot, run the suite through xts, release the slot.
+- [rdkcentral/ut-core](https://github.com/rdkcentral/ut-core): the C/C++ test framework whose binaries ut-raft drives. Its skill is coming (ut-core #271).
+- [rdkcentral/python_raft](https://github.com/rdkcentral/python_raft): the framework ut-raft builds on. Its skill is coming (python_raft #245).

@@ -1,13 +1,13 @@
-# ut-raft AI Brief
+# ut-raft reference
 
-> Single-file reference for AI tools working with the ut-raft framework.
+> Detail behind `SKILL.md`: modules, methods, config formats and a worked flow. Checked against the code on the branch.
 
 ## 1. Purpose
 
 ut-raft is a Python plugin that bridges **ut-core** (C/C++ unit-test binaries running on embedded devices) and **python_raft** (the Python-based Rapid Application For Test automation framework). It lives inside the python_raft plugin directory at `framework/plugins/ut_raft/` and provides the machinery to:
 
 - Launch a ut-core test binary on a remote device over a console session (serial or SSH).
-- Navigate the CUnit or GTest interactive text menus that ut-core presents.
+- Navigate the CUnit interactive text menus that ut-core presents (GTest menu keys exist in `select()`, but the navigator class only builds the CUnit driver).
 - Select and run individual suites or test cases by name.
 - Feed prompted input values (lists, direct values, Y/N user responses) into interactive L3 tests.
 - Collect pass/fail results by parsing the CUnit/GTest "Run Summary" output.
@@ -28,16 +28,12 @@ python_raft (test-runner host)
     +----> [console session: serial / SSH] ----> Device Under Test (DUT)
                                                     |
                                                     +-- ut-core test binary
-                                                    |     (CUnit or GTest interactive menu)
-                                                    |
-                                                    +-- ut-control (optional WebSocket RPC
-                                                          bridge for HAL calls)
+                                                          (CUnit interactive menu)
 ```
 
 - **python_raft** provides device management, session handling, logging, and the test-runner entry point.
-- **ut-raft** is installed as a python_raft plugin; test scripts import from `framework.plugins.ut_raft`.
+- **ut-raft** is installed as a python_raft plugin; test scripts import from `framework.plugins.ut_raft`. Its modules import `framework.core`, so they cannot be imported outside a python_raft checkout.
 - **ut-core** is the C/C++ test framework on the device that presents interactive text menus over the console.
-- **ut-control** is an optional component that provides a WebSocket RPC bridge so the host can invoke HAL API calls on the device.
 
 ## 3. Repository Layout
 
@@ -56,7 +52,7 @@ ut-raft/
     utPlayerConfig.yml        # Per-vendor GStreamer player profiles
   examples/
     example_ut_suite.yml      # Example suite config (dsAudio)
-    example_ut_menu_navigator.yml  # Example menu navigator config
+    example_ut_menu_navigator.yml  # Different shape (control.menu.groups); no code in this repo reads it
     host/
       install.sh              # Clones python_raft + ut-raft, sets up venv
       activate_venv.sh        # Activates the Python virtual environment
@@ -74,11 +70,11 @@ Low-level driver that talks directly to a CUnit/GTest interactive menu over a `c
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `__init__` | `(session: consoleInterface, log: logModule = None)` | Stores session, sets CUnit prompt patterns (`"command: "` and `") : "`). |
+| `__init__` | `(session: consoleInterface, log: logModule = None)` | Stores session, sets CUnit prompt patterns (`"command: "` and `") : "`), creates a `utUserResponse`. |
 | `start` | `(command: str) -> str` | Writes the launch command (e.g., `./run.sh -p profile.yaml`), reads until the `command:` prompt, returns output. |
-| `stop` | `() -> str` | Sends `q` to quit the menu, reads until the shell prompt `#`. |
-| `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str` | Navigates to a suite and optionally a specific test. Sends `x`/`m` (CUnit/GTest) then `u` to reach top menu, `s` to list suites, picks by index, then either `r` (run all) or `s` again to pick a specific test. Handles interactive prompts via `inputPrompts()`. |
-| `inputPrompts` | `(promptsWithAnswers: list) -> str` | Iterates over prompt/answer pairs. For `query_type: "list"`, finds the index in the menu output. For `query_type: "direct"`, sends the value directly. For `input: "user_prompt"`, asks the human operator via `utUserResponse.getUserYN()`. |
+| `stop` | `() -> str` | Sends `q` to quit the menu, reads until `#`. |
+| `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str` | Navigates to a suite and optionally a specific test. Sends `x`/`m` (CUnit/GTest) then `u` to reach top menu, `s` to list suites, picks by index, then either `r` (run all) or `s` again to pick a specific test. Handles interactive prompts via `inputPrompts()`. Returns `None` if the suite is not in the menu; raises `ValueError` if the test is not in the suite. |
+| `inputPrompts` | `(promptsWithAnswers: list) -> str` | Waits for each pair's `query` text, then answers. Raises `ValueError` if a `list` item is not in the menu. For `query_type: "list"`, finds the index in the menu output. For `query_type: "direct"`, sends the value directly. For `input: "user_prompt"`, asks the human operator via `utUserResponse.getUserYN()`. |
 | `find_index_in_output` | `(output: str, target_name: str) -> int or None` | Regex-searches for `<number>. [target_name]` pattern in menu output, returns the number. |
 | `collect_results` | `(output: str, gtest: bool = False) -> bool or None` | Parses CUnit or GTest "Run Summary" tables. Returns `True` if zero failures, `False` if failures found, `None` if output format is unexpected. |
 
@@ -106,12 +102,12 @@ Higher-level navigator that combines config validation with `utCFramework`.
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `__init__` | `(config: str, startKey: str, session: consoleInterface, log: logModule = None)` | Loads YAML config via `ConfigRead`, selects framework type (`UT-C` or `C` -> `utCFramework`). |
+| `__init__` | `(config: str, startKey: str, session: consoleInterface, log: logModule = None)` | Loads YAML config via `ConfigRead`, selects framework type (`UT-C` or `C` -> `utCFramework`). Any other type is logged as an error and leaves `self.framework` unset. When a `log` is passed, `self.log` is not set from it (the constructor only creates one when `log` is `None`), so pass no `log`. |
 | `start` | `() -> None` | Reads the `execute` command from config and calls `framework.start()`. |
 | `stop` | `() -> None` | Delegates to `framework.stop()`. |
-| `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str` | Validates the test name exists in the config's suite list, then delegates to `framework.select()`. |
+| `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str` | Looks the test name up in the config's suite lists and only logs an info message if it is absent (it does not raise or stop), then delegates to `framework.select()`. |
 | `collect_results` | `(output: str, gtest: bool = False) -> bool` | Delegates to `framework.collect_results()`. |
-| `run` | `(suite_name, test_name=None) -> bool` | Convenience: calls `start()`, `select()`, and `collect_results()` in sequence. |
+| `run` | `(suite_name, test_name=None) -> bool` | Intended as `start()`, `select()`, `collect_results()` in one call, but it calls `self.framework.start()` without the command, which raises `TypeError`. Call `start()` and `select()` yourself. |
 
 ### 4.2 utHelper.py
 
@@ -119,9 +115,9 @@ Extends `testController` from python_raft. This is the base class that HAL test 
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `__init__` | `(testName: str, qcId: str, log: logModule = None)` | Calls `super().__init__()`, creates `utBaseUtils` instance. |
-| `waitForBoot` | `() -> bool` | Pings the DUT, logs boot time. |
-| `reboot` | `(commandLine: bool = False) -> bool` | Reboots DUT via shell command or power control. |
+| `__init__` | `(testName: str, qcId: str, log: logModule = None)` | Calls `super().__init__()`, creates a `utBaseUtils` instance as `self.baseUtils`. |
+| `waitForBoot` | `() -> bool` | Pings the DUT and logs a step; always returns `True`, even if the ping failed. |
+| `reboot` | `(commandLine: bool = False) -> bool` | Reboots DUT via the `reboot` shell command, or `powerControl.reboot()` when `commandLine` is false. |
 | `writeCommands` | `(commands: str, session=None, logOutput=True) -> str` | Splits multi-line string into individual commands, sends each, logs output. |
 | `writeCommandsOnPrompt` | `(commands: list, prompt=None, session=None) -> str` | Sends commands and waits for prompt between each. Uses device's configured prompt if none given. |
 | `createDirectoryOnDevice` | `(dirPath: str, device="dut")` | Runs `mkdir` on the target device. |
@@ -133,7 +129,7 @@ Extends `testController` from python_raft. This is the base class that HAL test 
 | `catFile` | `(filePath, prompt=None, session=None) -> str` | Reads a file on the device using `cat`. |
 | `saveLogForAnalysis` | `(inputLog: list, filename: str)` | Writes log lines to a local file. |
 | `dump_stepResults` | `(input_file, output_file)` | Parses STEP_RESULT lines from a log file and writes a CSV summary. |
-| `testEndFunction` | `(powerOff=True) -> bool` | Cleanup override: calls parent cleanup, dumps step summary CSV. |
+| `testEndFunction` | `(powerOff=True) -> bool` | Cleanup override: calls the parent with `False` whatever `powerOff` is, then writes `step_summery.csv` (sic) beside the log. |
 | `isStringInList` | `(string, searchList) -> bool` | Simple substring search across a list. |
 
 ### 4.3 configRead.py
@@ -142,7 +138,7 @@ Extends `testController` from python_raft. This is the base class that HAL test 
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `__init__` | `(data=None, start_key=None)` | Loads YAML, optionally scoping to a sub-key. Sets `self.fields` (dict) and creates nested `ConfigRead` attributes. Numeric YAML keys are prefixed with `_` (e.g., key `0` becomes `._0`). |
+| `__init__` | `(data=None, start_key=None)` | Loads YAML, optionally scoping to a sub-key. Sets `self.fields` (dict) and creates nested `ConfigRead` attributes. Numeric YAML keys are prefixed with `_` (e.g., key `0` becomes `._0`). A `start_key` that is missing from the data raises `ValueError`. |
 | `get` | `(field_path: str = None)` | Dot-separated path lookup (e.g., `"test.suites"`). Supports integer indices for lists. Returns `None` if not found. |
 | `fields` | attribute | Raw dict of the loaded YAML data at the current scope. |
 
@@ -163,10 +159,10 @@ Utility class for file transfer and remote device operations.
 |--------|-----------|-------------|
 | `scpCopy` | `(session, sourcePath, destinationPath, isRemoteSource=False) -> str` | SCP file transfer between host and device. Direction controlled by `isRemoteSource`. |
 | `sftpCopy` | `(session, sourcePath, destinationPath) -> str` | SFTP upload via Paramiko with 3 retries. |
-| `rsync` | `(session, sourcePath, destinationPath) -> str` | rsync over SSH; falls back to SCP if rsync is unavailable on device. |
-| `untar` | `(session, tar_gz_path, extract_path) -> bool` | Extracts a .tar.gz on the remote device. |
+| `rsync` | `(session, sourcePath, destinationPath) -> str` | rsync over SSH; falls back to SCP per file if rsync is unavailable on the device. Needs an `ssh` session. |
+| `untar` | `(session, tar_gz_path, extract_path) -> bool` | Extracts a .tar.gz on the remote device. Needs an `ssh` session. |
 | `change_directory` | `(session, directory_path) -> bool` | `cd` on remote device with verification. |
-| `restart_process_by_name` | `(session, process_name, binary_dir="/usr/bin") -> bool` | Kills and restarts a named process on the device. |
+| `restart_process_by_name` | `(session, process_name, binary_dir="/usr/bin") -> bool` | Kills (`pkill -f`) and restarts a named process on the device. Needs an `ssh` session. |
 
 ### 4.5 utPlayer.py
 
@@ -183,13 +179,13 @@ Controls GStreamer media playback on the device for AV testing scenarios.
 
 ### 4.6 interactiveShell.py
 
-`InteractiveShell` implements `consoleInterface` using `pexpect` to spawn a local `/bin/bash` process. Used for local/host-side testing and as a session stand-in during development.
+`InteractiveShell` implements `consoleInterface` using `pexpect` to spawn a local `/bin/bash` process. Used for local/host-side testing and as a session stand-in during development; also imported by `utHelper.py`, `utBaseUtils.py` and `utPlayer.py`.
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
 | `open` | `() -> str` | Spawns bash via pexpect, waits for prompt. |
 | `write` | `(command: str)` | Sends a command line (with newline). |
-| `read_until` | `(message: str) -> str` | Blocks until the regex pattern appears in output (10s timeout, 2 attempts). |
+| `read_until` | `(message: str) -> str` | Blocks until the literal text appears in output (the message is regex-escaped; 10s timeout, 2 attempts). |
 | `read_all` | `() -> str` | Non-blocking read of all available output (1s timeout). |
 | `close` | `()` | Terminates the shell process. |
 
@@ -230,8 +226,8 @@ dsAudio:                              # startKey
 
 Key fields:
 - `execute`: Shell command to launch the ut-core binary on the device.
-- `type`: Test framework type. `UT-C` / `C` = CUnit-based ut-core. `UT-G` planned for GTest.
-- `suites`: Numbered dict of suites. Each has a `name` matching the CUnit suite name and optional `tests` list.
+- `type`: Test framework type. `UT-C` / `C` = CUnit-based ut-core. `UT-G` (GTest) is not handled by `UTSuiteNavigatorClass` yet.
+- `suites`: Numbered dict of suites. Each has a `name` matching the CUnit suite name and optional `tests` list. The `tests` list is only consulted for an info log; the name must still match the menu text exactly.
 
 ### 5.2 Player Configuration (utPlayerConfig.yml)
 
@@ -281,7 +277,8 @@ promptWithAnswers = [
 A python_raft test script for a HAL component follows this pattern:
 
 ```python
-# 1. Test class inherits from utHelperClass
+# 1. Test class inherits from utHelperClass (python_raft's testController
+#    supplies the test entry point and the device sessions; see python_raft)
 class dsAudioL3Test(utHelperClass):
     def __init__(self):
         super().__init__("dsAudioL3", qcId="QC001")
@@ -313,7 +310,7 @@ class dsAudioL3Test(utHelperClass):
 
         # 6. Check results
         result = navigator.collect_results(output)
-        assert result == True, "Test failed"
+        assert result is True, "Test failed or no summary"  # None also means failure
 
         # 7. Stop the test binary
         navigator.stop()
