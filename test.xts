@@ -9,5 +9,5 @@ test:
   list:
     description: "List every suite, then every test"
     command: |
-      grep -E '^  [a-z]+:|level:|covers:' test.xts
+      grep -E '^  [a-z0-9_-]+:$|^    (level|covers):' test.xts
       python3 -m pytest --collect-only -q tests
