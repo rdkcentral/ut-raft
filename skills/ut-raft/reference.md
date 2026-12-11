@@ -76,7 +76,7 @@ Low-level driver that talks directly to a CUnit/GTest interactive menu over a `c
 | `start` | `(command: str) -> str` | Writes the launch command (e.g., `./run.sh -p profile.yaml`), reads until the `command:` prompt, returns output. |
 | `stop` | `() -> str` | Sends `q` to quit the menu, reads until `#`. |
 | `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str \| None` | Navigates to a suite and optionally a specific test. Sends `x`/`m` (CUnit/GTest) then `u` to reach top menu, `s` to list suites, picks by index, then either `r` (run all) or `s` again to pick a specific test. Handles interactive prompts via `inputPrompts()`. Returns `None` if the suite is not in the menu; raises `ValueError` if the test is not in the suite. |
-| `inputPrompts` | `(promptsWithAnswers: list) -> str` | Waits for each pair's `query` text, then answers. Raises `ValueError` if a `list` item is not in the menu. For `query_type: "list"`, finds the index in the menu output. For `query_type: "direct"`, sends the value directly. For `input: "user_prompt"`, asks the human operator via `utUserResponse.getUserYN()`. |
+| `inputPrompts` | `(promptsWithAnswers: list) -> str` | Waits for each pair's `query` text, then answers. Raises `ValueError` if a `list` item is not in the menu. For `query_type: "list"`, finds the index in the menu output. For `query_type: "direct"`, sends the value directly. For `input: "user_prompt"`, asks the human operator via `utUserResponse.getUserYN()`, but the bool it gets cannot be written by python_raft's SSH or serial session, so the answer is never sent and the test stalls at the prompt ([#112](https://github.com/rdkcentral/ut-raft/issues/112)). Each wait uses the session's default 10 s timeout and returns whatever it read without raising, so a `query` that never appears (wrong text, or an unlisted prompt first) costs 10 s and the answer lands on the wrong prompt. |
 | `find_index_in_output` | `(output: str, target_name: str) -> int or None` | Regex-searches for `<number>. [target_name]` pattern in menu output, returns the number. |
 | `collect_results` | `(output: str, gtest: bool = False) -> bool, "SKIPPED" or None` | Parses CUnit or GTest "Run Summary" tables. Returns `True` if zero failures, `False` if failures found, `None` if output format is unexpected. With `gtest=True` it can also return the string `"SKIPPED"` (nothing failed and some tests were skipped); the CUnit path never does. |
 
@@ -104,8 +104,8 @@ Higher-level navigator that combines config validation with `utCFramework`.
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `__init__` | `(config: str, startKey: str, session: consoleInterface, log: logModule = None)` | Loads YAML config via `ConfigRead`, selects framework type (`UT-C` or `C` -> `utCFramework`). Any other type is logged as an error and leaves `self.framework` unset. When a `log` is passed, `self.log` is not set from it (the constructor only creates one when `log` is `None`), so pass no `log`. |
-| `start` | `() -> None` | Reads the `execute` command from config and calls `framework.start()`. |
+| `__init__` | `(config: str, startKey: str, session: consoleInterface, log: logModule = None)` | Loads YAML config via `ConfigRead`, selects framework type (`UT-C` or `C` -> `utCFramework`). Any other type is logged as an error and leaves `self.framework` unset, so `start()` and `select()` then raise `AttributeError`. Passing a `log` raises `AttributeError` in the constructor (`self.log` is only set when `log` is `None`), so pass no `log` ([#105](https://github.com/rdkcentral/ut-raft/issues/105)). |
+| `start` | `() -> None` | Reads the `execute` command from config and calls `framework.start()`. Returns nothing: a binary that does not reach the `command:` prompt is only logged, and the next `select()` then returns `None`. |
 | `stop` | `() -> None` | Delegates to `framework.stop()`. |
 | `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str \| None` | Looks the test name up in the config's suite lists and only logs an info message if it is absent (it does not raise or stop), then delegates to `framework.select()`. |
 | `collect_results` | `(output: str, gtest: bool = False) -> bool, "SKIPPED" or None` | Delegates to `framework.collect_results()`. |
@@ -140,7 +140,7 @@ Extends `testController` from python_raft. This is the base class that HAL test 
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `__init__` | `(data=None, start_key=None)` | `data` is a file path, a YAML string or a dict. Only a file path goes through `UtYamlLoader` (see 4.8), so `!include` works only when loading from a file; a YAML string uses plain `yaml.safe_load`, and a dict is used as it is. Optionally scopes to a sub-key. Sets `self.fields` (dict) and creates nested `ConfigRead` attributes. Numeric YAML keys are prefixed with `_` (e.g., key `0` becomes `._0`). A `start_key` that is missing from the data raises `ValueError`. |
+| `__init__` | `(data=None, start_key=None)` | `data` is a file path, a YAML string or a dict. Only a file path goes through `UtYamlLoader` (see 4.8), so `!include` works only when loading from a file; a YAML string fails today with `NameError` because `configRead.py` does not import `yaml` ([#109](https://github.com/rdkcentral/ut-raft/issues/109)), and a dict is used as it is. Optionally scopes to a sub-key. Sets `self.fields` (dict) and creates nested `ConfigRead` attributes. Numeric YAML keys are prefixed with `_` (e.g., key `0` becomes `._0`). A `start_key` that is missing from the data raises `ValueError`. |
 | `get` | `(field_path: str = None)` | Dot-separated path lookup (e.g., `"test.suites"`). Supports integer indices for lists. Returns `None` if not found. |
 | `fields` | attribute | Raw dict of the loaded YAML data at the current scope. |
 
@@ -181,7 +181,7 @@ Controls GStreamer media playback on the device for AV testing scenarios.
 
 ### 4.6 interactiveShell.py
 
-`InteractiveShell` implements `consoleInterface` using `pexpect` to spawn a local `/bin/bash` process. Used for local/host-side testing and as a session stand-in during development; also imported by `utHelper.py`, `utBaseUtils.py` and `utPlayer.py`.
+`InteractiveShell` implements `consoleInterface` using `pexpect` to spawn a local `/bin/bash` process. Used for local/host-side commands; also imported by `utHelper.py`, `utBaseUtils.py` and `utPlayer.py`. It cannot stand in for a device session under the navigator: its `read_until` takes no timeout, and `utCFramework.select()` passes one, which raises `TypeError` ([#113](https://github.com/rdkcentral/ut-raft/issues/113)).
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
@@ -284,7 +284,7 @@ promptWithAnswers = [
     {
         "query_type": "direct",
         "query": "Did you hear audio?",
-        "input": "user_prompt"      # Special value: asks the human operator
+        "input": "user_prompt"      # Asks the operator; answer not sent yet (#112)
     }
 ]
 ```
@@ -314,25 +314,30 @@ class dsAudioL3Test(utHelperClass):
         # 4. Start the test binary on the device
         navigator.start()   # Sends the 'execute' command from config
 
-        # 5. Select and run a specific test
-        output = navigator.select(
-            suite_name="L3 dsAudio - Sink",
-            test_name="Enable Audio Port",
-            promptWithAnswers=[
-                {"query_type": "list", "query": "Select dsAudio Port:", "input": "dsAUDIOPORT_TYPE_SPEAKER"},
-                {"query_type": "direct", "query": "Select Port Index[0-10]:", "input": "0"}
-            ],
-            timeout=30
-        )
+        passed = False
+        try:
+            # 5. Select and run a specific test (raises ValueError when the
+            #    test is not in the suite). List every prompt the test asks,
+            #    in order, with its exact text.
+            output = navigator.select(
+                suite_name="L3 dsAudio - Sink",
+                test_name="Enable Audio Port",
+                promptWithAnswers=[
+                    {"query_type": "list", "query": "Select dsAudio Port:", "input": "dsAUDIOPORT_TYPE_SPEAKER"},
+                    {"query_type": "direct", "query": "Select Port Index[0-10]:", "input": "0"}
+                ],
+                timeout=30
+            )
 
-        # 6. Check results (select() returns None when the suite is not in the menu)
-        result = navigator.collect_results(output) if output is not None else None
-
-        # 7. Record the step result (RAFT decides PASSED/FAILED from recorded
-        #    steps, not from the return value), stop the binary, return.
-        passed = result is True  # None (no usable summary) is a failure
-        self.log.stepResult(passed, "Enable Audio Port")
-        navigator.stop()
+            # 6. Check results (select() returns None when the suite is not
+            #    in the menu; None from collect_results is a failure too)
+            if output is not None:
+                passed = navigator.collect_results(output) is True
+        finally:
+            # 7. Always record the step (RAFT decides PASSED/FAILED from
+            #    recorded steps, not from the return value) and stop the binary.
+            self.log.stepResult(passed, "Enable Audio Port")
+            navigator.stop()
         return passed
 ```
 

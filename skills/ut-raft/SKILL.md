@@ -42,9 +42,15 @@ ut-raft is a plugin for python_raft. It lets a Python test start a ut-core test 
 3. Build `UTSuiteNavigatorClass(config, startKey, session)`, then `start()`.
 4. `select(suite_name, test_name, promptWithAnswers, timeout)` for each test; it returns the console output.
 5. `collect_results(output)` gives `True`, `False`, or `None` when the output has no usable summary (treat `None` as a failure). With `gtest=True` it can also give `"SKIPPED"`.
-6. `stop()`, then let `testEndFunction()` clean up.
+6. Record the result with `self.log.stepResult(passed, name)` and call `stop()` in a `finally`, so a missing test (`ValueError`) still records a failure and quits the binary. Then let `testEndFunction()` clean up.
 
-Known traps: `select()` returns `None` when the suite is not in the menu; `UTSuiteNavigatorClass.run()` calls `self.framework.start()` without the command, so use `start()` and `select()` yourself; only `UT-C` and `C` types are supported.
+Known traps:
+
+- `select()` returns `None` when the suite is not in the menu, and raises `ValueError` when the test is not in the suite.
+- `UTSuiteNavigatorClass.run()` raises `TypeError` ([#103](https://github.com/rdkcentral/ut-raft/issues/103)); use `start()` and `select()` yourself.
+- Only `UT-C` and `C` types work; any other type, or passing `log=` to the navigator, ends in `AttributeError` ([#105](https://github.com/rdkcentral/ut-raft/issues/105)). Pass the config as a file path: a YAML string fails ([#109](https://github.com/rdkcentral/ut-raft/issues/109)).
+- List every prompt a test asks, in order, with its exact text: a missed prompt waits 10 s and the answers shift. `"input": "user_prompt"` is never sent to the device yet ([#112](https://github.com/rdkcentral/ut-raft/issues/112)).
+- Drive the navigator with python_raft's SSH or serial session; `InteractiveShell` cannot run `select()` ([#113](https://github.com/rdkcentral/ut-raft/issues/113)).
 
 ## Which file to read
 
