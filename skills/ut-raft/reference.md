@@ -54,7 +54,7 @@ ut-raft/
   controlCommands/            # YAML command templates for vcomponent control (README.md inside)
   examples/
     example_ut_suite.yml      # Example suite config (dsAudio)
-    example_ut_menu_navigator.yml  # Different shape (control.menu.groups); no code in this repo reads it
+    example_ut_menu_navigator.yml  # Second suite example (tvsettings), same shape as above
     host/
       install.sh              # Clones python_raft + ut-raft, sets up venv
       activate_venv.sh        # Activates the Python virtual environment
