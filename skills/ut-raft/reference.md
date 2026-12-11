@@ -104,7 +104,7 @@ Higher-level navigator that combines config validation with `utCFramework`.
 
 | Method | Signature | Description |
 |--------|-----------|-------------|
-| `__init__` | `(config: str, startKey: str, session: consoleInterface, log: logModule = None)` | Loads YAML config via `ConfigRead`, selects framework type (`UT-C` or `C` -> `utCFramework`). Any other type is logged as an error and leaves `self.framework` unset. When a `log` is passed, `self.log` is not set from it (the constructor only creates one when `log` is `None`), so pass no `log`. |
+| `__init__` | `(config: str, startKey: str, session: consoleInterface, log: logModule = None)` | Loads YAML config via `ConfigRead`, selects framework type (`UT-C` or `C` -> `utCFramework`). Any other type raises `ValueError` naming the type and the supported ones. A `log` that is passed is used as `self.log`; otherwise one is created. |
 | `start` | `() -> None` | Reads the `execute` command from config and calls `framework.start()`. |
 | `stop` | `() -> None` | Delegates to `framework.stop()`. |
 | `select` | `(suite_name, test_name=None, promptWithAnswers=None, timeout=10, is_cunit=True) -> str \| None` | Looks the test name up in the config's suite lists and only logs an info message if it is absent (it does not raise or stop), then delegates to `framework.select()`. |
@@ -243,7 +243,7 @@ dsAudio:                              # startKey
 
 Key fields:
 - `execute`: Shell command to launch the ut-core binary on the device.
-- `type`: Test framework type. `UT-C` / `C` = CUnit-based ut-core. `UT-G` (GTest) is not handled by `UTSuiteNavigatorClass` yet.
+- `type`: Test framework type. `UT-C` / `C` = CUnit-based ut-core. `UT-G` (GTest) is not handled by `UTSuiteNavigatorClass` yet and raises `ValueError`.
 - `suites`: Numbered dict of suites. Each has a `name` matching the CUnit suite name and optional `tests` list. The `tests` list is only consulted for an info log; the name must still match the menu text exactly.
 
 ### 5.2 Player Configuration (utPlayerConfig.yml)
