@@ -65,7 +65,7 @@ class utHelperClass(testController):
         isBoxUP = self.pingTest("dut", True)  # Ping the "dut" device
         if not isBoxUP:
             self.log.step("ping is failed")  # Log if the ping fails
-        return True  # Always returns True, even if the ping failed
+        return isBoxUP
 
     def dump_stepResults(self, input_file, output_file):
         """
@@ -113,10 +113,10 @@ class utHelperClass(testController):
         Returns:
             bool: True if cleanup succeeds, False otherwise.
         """
-        super().testEndFunction(False)
+        super().testEndFunction(powerOff)
         if self.log:
             output_dir = os.path.dirname(self.log.logFile.baseFilename)
-            output_file = os.path.join(output_dir, "step_summery.csv")
+            output_file = os.path.join(output_dir, "step_summary.csv")
             self.dump_stepResults(self.log.logFile.baseFilename, output_file)
         return True
 

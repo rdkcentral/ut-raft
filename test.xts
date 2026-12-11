@@ -1,0 +1,13 @@
+test:
+  description: ut-raft navigator and helper logic, run with no device
+  core:
+    description: "L1-L3: navigator, helper, requirements and example config, with python_raft stood in by fakes"
+    level: L1-L3
+    covers: utSuiteNavigator.py utHelper.py configRead.py utYamlLoader.py requirements.txt examples/*.yml
+    command: python3 -m pytest -q tests $@
+    params: {passthrough: true}
+  list:
+    description: "List every suite, then every test"
+    command: |
+      grep -E '^  [a-z0-9_-]+:$|^    (level|covers):' test.xts
+      python3 -m pytest --collect-only -q tests
