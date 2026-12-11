@@ -118,7 +118,7 @@ Extends `testController` from python_raft. This is the base class that HAL test 
 | Method | Signature | Description |
 |--------|-----------|-------------|
 | `__init__` | `(testName: str, qcId: str, log: logModule = None)` | Calls `super().__init__()`, creates a `utBaseUtils` instance as `self.baseUtils`. |
-| `waitForBoot` | `() -> bool` | Pings the DUT and logs a step; always returns `True`, even if the ping failed. |
+| `waitForBoot` | `() -> bool` | Pings the DUT and logs a step; returns the ping result, so `False` when the DUT did not answer. |
 | `reboot` | `(commandLine: bool = False) -> bool` | Reboots DUT via the `reboot` shell command, or `powerControl.reboot()` when `commandLine` is false. |
 | `writeCommands` | `(commands: str, session=None, logOutput=True) -> str` | Splits multi-line string into individual commands, sends each, logs output. |
 | `writeCommandsOnPrompt` | `(commands: str, prompt=None, session=None) -> str` | Takes one string of commands, one per line (the type hint says `list`, but it calls `commands.splitlines()`), and waits for the prompt between each. Uses device's configured prompt if none given. |
