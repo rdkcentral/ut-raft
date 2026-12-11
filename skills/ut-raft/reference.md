@@ -325,8 +325,8 @@ class dsAudioL3Test(utHelperClass):
             timeout=30
         )
 
-        # 6. Check results
-        result = navigator.collect_results(output)
+        # 6. Check results (select() returns None when the suite is not in the menu)
+        result = navigator.collect_results(output) if output is not None else None
 
         # 7. Record the step result (RAFT decides PASSED/FAILED from recorded
         #    steps, not from the return value), stop the binary, return.
