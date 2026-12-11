@@ -52,6 +52,15 @@ Known traps:
 - List every prompt a test asks, in order, with its exact text: a missed prompt waits 10 s and the answers shift. `"input": "user_prompt"` is never sent to the device yet ([#112](https://github.com/rdkcentral/ut-raft/issues/112)).
 - Drive the navigator with python_raft's SSH or serial session; `InteractiveShell` cannot run `select()` ([#113](https://github.com/rdkcentral/ut-raft/issues/113)).
 
+## Testing well
+
+- Say which level a test belongs at, and split by role: ut-core is the test code that runs on the target (L1 to L3, and the target side of L4); python_raft is host control where a test needs it; ut-raft bridges the two. L5 belongs to the Layer Release Manager at image assembly, not to developers. See ut-core's [3.2 Requirements for building testing suites](https://github.com/rdkcentral/ut-core/wiki/3.2.-Standards:-Requirements-for-building-testing-suites) and the [Brick Model test strategy](https://github.com/rdkcentral/rdk-halif-aidl/wiki/Whitepaper:-Test-strategy-in-the-Brick-Model-%E2%80%94-a-failure-becomes-a-brick-test).
+- Name each test as a sentence of what it checks; one behaviour per test.
+- Reproduce a bug as a failing test first, then fix it.
+- Keep tests deterministic: no fixed ports, no shared temp folders.
+- Run suites through xts (see its [skill](https://github.com/rdkcentral/xts_core/tree/develop/skills/xts)) rather than by hand. A repo's own tests get a `test.xts`, laid out as the xts skill says, that passes `xts validate`.
+- Projects install raft with `examples/host/install.sh`; see [Guide for Setting up the Python RAFT Testing Suite](https://github.com/rdkcentral/ut-raft/wiki/Guide-for-Setting-up-the-Python-RAFT-Testing-Suite). It does not yet register the `raft` alias or install the skills when xts is present; that waits on python_raft's `raft.xts` ([python_raft #246](https://github.com/rdkcentral/python_raft/issues/246)).
+
 ## Which file to read
 
 [reference.md](reference.md) holds the method tables, YAML formats and a full example.
