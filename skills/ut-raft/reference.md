@@ -48,7 +48,7 @@ ut-raft/
   utPlayer.py                 # GStreamer media-player control
   interactiveShell.py         # Local pexpect-based shell (consoleInterface impl)
   utUserResponse.py           # Y/N user-prompt helper
-  requirements.txt            # pexpect==4.9.0 (PyYAML is imported too but not listed)
+  requirements.txt            # pexpect==4.9.0, PyYAML==6.0.4
   configs/
     utPlayerConfig.yml        # Per-vendor GStreamer player profiles
   controlCommands/            # YAML command templates for vcomponent control (README.md inside)
