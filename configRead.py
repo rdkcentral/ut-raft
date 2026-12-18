@@ -20,6 +20,7 @@
 # * limitations under the License.
 # *
 #* ******************************************************************************
+import yaml
 import sys
 import os
 
@@ -222,11 +223,11 @@ class ConfigRead:
 
     def get(self, field_path: str = None):
         """
-        Retrieves the value associated with a specified field path, 
+        Retrieves the value associated with a specified field path,
         always returning an attribute (or the object itself).
 
         Args:
-            field_path (str, optional): A dot-separated path to the 
+            field_path (str, optional): A dot-separated path to the
                                        desired field (e.g., "section.subsection.key").
 
         Returns:
@@ -331,7 +332,7 @@ if __name__ == '__main__':
 
     data = ConfigRead(input_data)
     print(data.config.database.host)  # Expected: localhost
-    assert data.config.database.host == "localhost", "Expected: localhost"    
+    assert data.config.database.host == "localhost", "Expected: localhost"
     print(data.config.database.port)  # Expected: 5432
     assert data.config.database.port == 5432, "Expected: 5432"
 
@@ -367,7 +368,7 @@ if __name__ == '__main__':
     print(decoders1.supportedCodecs)  # Expected: localhost
     codecs = ["AAC_LC", "HE_AAC", "HE_AAC2", "DOLBY_AC3", "DOLBY_AC3_PLUS", "DOLBY_AC3_PLUS_JOC", "DOLBY_AC4", "X_HE_AAC"]
     assert decoders1.supportedCodecs == codecs, "{}".format(codecs)
-    
+
     print(decoders1.supportsSecure)  # Expected: True
     assert decoders1.supportsSecure == True, "Expected: True"
 

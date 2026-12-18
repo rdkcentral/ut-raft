@@ -22,6 +22,7 @@
 # *
 #* ******************************************************************************
 
+import copy
 import re
 import yaml
 import os
@@ -68,20 +69,36 @@ class UtYamlLoader(yaml.SafeLoader):
         Preserve duplicate mapping keys by merging their values.
         """
 
-        # flatten_mapping prepends pairs inherited via '<<' to node.value,
-        # so count the explicit pairs first to identify the inherited ones.
-        explicit_count = sum(
-            1 for key_node, _ in node.value
-            if key_node.tag != 'tag:yaml.org,2002:merge'
-        )
-        self.flatten_mapping(node)
-        inherited_count = len(node.value) - explicit_count
-        inherited_keys = set()
-
+        # flatten_mapping is not used: it rewrites the node in place, and a node
+        # shared through an anchor then looks like it has only explicit keys,
+        # so inherited values were merged into instead of overridden.
         result = {}
 
-        for index, (key_node, value_node) in enumerate(node.value):
-            is_inherited = index < inherited_count
+        # Earlier '<<' sources take precedence over later ones.
+        merge_sources = []
+        for key_node, value_node in node.value:
+            if key_node.tag == 'tag:yaml.org,2002:merge':
+                if isinstance(value_node, yaml.MappingNode):
+                    merge_sources.append(value_node)
+                elif isinstance(value_node, yaml.SequenceNode):
+                    merge_sources.extend(value_node.value)
+                else:
+                    raise yaml.constructor.ConstructorError(
+                        "while constructing a mapping",
+                        node.start_mark,
+                        "expected a mapping or list of mappings for merging",
+                        value_node.start_mark
+                    )
+
+        for source in reversed(merge_sources):
+            # Deep copy so aliased data is never shared or mutated.
+            result.update(copy.deepcopy(self.construct_mapping(source, deep=True)))
+
+        explicit_keys = set()
+
+        for key_node, value_node in node.value:
+            if key_node.tag == 'tag:yaml.org,2002:merge':
+                continue
 
             key = self.construct_object(key_node, deep=deep)
 
@@ -96,18 +113,12 @@ class UtYamlLoader(yaml.SafeLoader):
             # Construct deeply so collections are populated before merging.
             value = self.construct_object(value_node, deep=True)
 
-            if key in inherited_keys and not is_inherited:
+            if key in explicit_keys:
+                result[key] = self._merge_values(result[key], value)
+            else:
                 # Explicit values override inherited '<<' values.
                 result[key] = value
-                inherited_keys.discard(key)
-            elif key in result:
-                result[key] = self._merge_values(
-                    result[key], value
-                )
-            else:
-                result[key] = value
-                if is_inherited:
-                    inherited_keys.add(key)
+                explicit_keys.add(key)
 
         return result
 
