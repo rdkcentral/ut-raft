@@ -151,6 +151,7 @@ class utCFramework:
             # If input prompts are present, handle them
             if promptWithAnswers is not None:
                 output = self.inputPrompts(promptWithAnswers)
+                self.log.debug(output)
 
             # Wait for the command prompt (final output)
             output = self.session.read_until(self.commandPrompt, timeout)
@@ -180,7 +181,7 @@ class utCFramework:
                 input = prompt.get("input")
 
             if input == "user_prompt":
-                input = self.testUserResponse.getUserYN(prompt.get("query"))
+                input = self.testUserResponse.getUserResponse(prompt.get("query"))
             self.session.write(input)
             output += session_output
 
