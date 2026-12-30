@@ -32,7 +32,7 @@ from framework.core.logModule import logModule
 class utUserResponse():
     """Reads the user response
     """
-    
+
     def __init__(self, log:logModule=None):
         """
         Initializes a configuration reader instance based on the parameters.
@@ -69,6 +69,21 @@ class utUserResponse():
             else:
                 print("Invalid input. Please enter 'y/Y' for Yes or 'n/N' for No.")
                 response = input(query)
+
+    def getUserResponse(self, query=""):
+        """
+        Reads user response to a query.
+
+        Args:
+            query (str, optional): Query to the user. Defaults to ""
+
+        Returns:
+            str: returns the user response as a string.
+        """
+        if self.log is not None:
+            self.log.debug(query)
+        response = input(query)
+        return response
 
 # Test and example usage code
 if __name__ == '__main__':

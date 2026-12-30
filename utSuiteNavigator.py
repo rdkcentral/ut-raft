@@ -179,10 +179,12 @@ class utCFramework:
             else:
                 input = prompt.get("input")
 
+            self.log.debug(session_output)
+
             if input == "user_prompt":
-                input = self.testUserResponse.getUserYN(prompt.get("query"))
+                input = self.testUserResponse.getUserResponse(prompt.get("query"))
             self.session.write(input)
-            output += session_output
+            self.log.debug(input)
 
         return output
 
