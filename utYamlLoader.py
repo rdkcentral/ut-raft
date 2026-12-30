@@ -92,13 +92,16 @@ class UtYamlLoader(yaml.SafeLoader):
 
         for source in reversed(merge_sources):
             # Deep copy so aliased data is never shared or mutated.
-            result.update(copy.deepcopy(self.construct_mapping(source, deep=True)))
+            result.update(copy.deepcopy(self.construct_object(source, deep=True)))
 
         explicit_keys = set()
 
         for key_node, value_node in node.value:
             if key_node.tag == 'tag:yaml.org,2002:merge':
                 continue
+
+            if key_node.tag == 'tag:yaml.org,2002:value':
+                 key_node.tag = 'tag:yaml.org,2002:str'
 
             key = self.construct_object(key_node, deep=deep)
 
